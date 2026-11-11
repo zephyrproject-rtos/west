@@ -24,6 +24,7 @@ import pytest
 import yaml
 from conftest import (
     GIT,
+    WINDOWS,
     add_commit,
     add_tag,
     check_proj_consistency,
@@ -2879,6 +2880,55 @@ def test_import_map_filter_propagation_legacy(manifest_repo):
     projects = load_manifest({'path-blacklist': 'p1'}).projects
     assert len(projects) == 2
     assert projects[1].name == 'n2'
+
+
+@pytest.mark.xfail(
+    WINDOWS, reason='fails on Windows hosts, see #961', strict=True
+)
+def test_import_map_path_filters_case_sensitive(manifest_repo):
+    # Import path filters are matched with POSIX rules, so they are
+    # case-sensitive on every operating system.
+
+    with open(manifest_repo / 'level2.yml', 'w') as f:
+        f.write('''
+        manifest:
+          projects: []
+          self:
+            import: level3.yml
+        ''')
+
+    with open(manifest_repo / 'level3.yml', 'w') as f:
+        f.write('''
+        manifest:
+          defaults: {remote: r}
+          remotes: [{name: r, url-base: u}]
+          projects:
+          - name: n1
+            path: p1
+          - name: n2
+            path: p2
+        ''')
+
+    import_map = {}
+    west_yml = {'manifest': {'projects': [], 'self': {'import': import_map}}}
+
+    def load_manifest(import_map_vals):
+        import_map.clear()
+        import_map['file'] = 'level2.yml'
+        import_map.update(import_map_vals)
+        with open(manifest_repo / 'west.yml', 'w') as f:
+            f.write(yaml.dump(west_yml))
+        return MF()
+
+    # The patterns differ from the project paths in case only, so
+    # they filter nothing.
+    projects = load_manifest({'path-blocklist': 'P*'}).projects
+    assert len(projects) == 3
+    assert projects[1].name == 'n1'
+    assert projects[2].name == 'n2'
+
+    projects = load_manifest({'path-allowlist': 'P*'}).projects
+    assert len(projects) == 1
 
 
 def test_import_path_prefix_basics(manifest_repo):
