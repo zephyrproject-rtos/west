@@ -426,11 +426,6 @@ def test_call_imported_project_submanifest_commands_from_project_subdirectory(re
     assert 'imported command from subdir works' in ext_output
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason='the paths in this test are not POSIX-style, so west '
-    'rejects them by default; see #961',
-)
 def test_call_imported_project_submanifest_commands_from_project_subdirectory_special_chars(
     repos_tmpdir,
 ):
@@ -506,6 +501,10 @@ def test_call_imported_project_submanifest_commands_from_project_subdirectory_sp
 
     workspace = repos_tmpdir / 'workspace'
     cmd(['init', '-m', str(manifest_path), str(workspace)])
+    # The imported submanifest contains non-POSIX paths. Rather than
+    # normalizing them, west requires an explicit opt-in to accept
+    # them unchanged. See #961.
+    cmd(['config', 'manifest.allow-non-posix-paths', 'true'], cwd=workspace)
     cmd('update', cwd=workspace)
 
     # First, make sure extensions work fine without imports. Otherwise
@@ -521,17 +520,12 @@ def test_call_imported_project_submanifest_commands_from_project_subdirectory_sp
     _resolved_mf = cmd(['manifest', '--resolve'], cwd=workspace)
     resolved_mf = yaml.safe_load(_resolved_mf)
     net_tools = _yaml_get_proj(resolved_mf, "net-tools")
-    # The imported west-commands path is prefixed with the manifest
-    # directory it came from; the raw value must otherwise round-trip
-    # identically on every operating system. See #961.
+    # Manifest path data is always interpreted with POSIX rules;
+    # the imported west-commands path is only adjusted with a plain
+    # string prefix, which preserves the raw value. See #961.
     assert net_tools["west-commands"][1] == r'mf_subdir/' + _WEIRD_CMDS_PATH
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason='the paths in this test are not POSIX-style, so west '
-    'rejects them by default; see #961',
-)
 def test_extension_special_chars(west_update_tmpdir):
     # Test the handling of backslashes and duplicate separators in
     # west-commands path data: it must round-trip identically
@@ -540,6 +534,11 @@ def test_extension_special_chars(west_update_tmpdir):
 
     ext_proj = 'net-tools'
     ext_proj_p = Path(ext_proj)
+
+    # This test intentionally uses non-POSIX paths in the manifest.
+    # Rather than normalizing them, west requires an explicit opt-in
+    # to accept them unchanged. See #961.
+    cmd('config manifest.allow-non-posix-paths true')
 
     # Rename scripts/test.py to something strange.
     # The actual location is purposely different on Windows
@@ -640,6 +639,21 @@ def test_extension_non_posix_paths(west_update_tmpdir):
         },
     )
 
-    # Loading the extension commands fails.
-    _, err_msg = cmd_raises('help', SystemExit)
+    # By default, running the extension command fails with the
+    # deferred error, like a manifest load failure.
+    _, err_msg = cmd_raises('test-extension', SystemExit)
     assert 'is not a POSIX-style path' in err_msg
+
+    # "west help" for the extension command warns about the deferred
+    # error, like it does for an unloadable manifest.
+    help_output = cmd('help test-extension')
+    assert 'is not a POSIX-style path' in help_output
+
+    # Every other west command keeps working, including the
+    # "west config" command the error's hint says to run.
+    cmd('config manifest.allow-non-posix-paths true')
+
+    # With the configuration option set, the path is accepted and the
+    # extension command works.
+    ext_output = cmd('test-extension')
+    assert 'Testing test command 1' in ext_output

@@ -171,11 +171,6 @@ def test_list_manifest(west_update_tmpdir):
     assert posixpath == Path(west_update_tmpdir).as_posix() + '/zephyr'
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason='the paths in this test are not POSIX-style, so west '
-    'rejects them by default; see #961',
-)
 def test_list_special_chars(west_update_tmpdir):
     # Test the handling of backslashes and duplicate separators in
     # manifest paths: the canonical path data must round-trip
@@ -194,6 +189,12 @@ def test_list_special_chars(west_update_tmpdir):
                 'description': 'Test special chars in paths',
             },
         )
+
+    # The raw path above contains backslashes, so it is not a
+    # POSIX-style path. West rejects such paths unless they are
+    # explicitly allowed. See #961.
+    cmd('config manifest.allow-non-posix-paths true')
+
     print(cmd('diff'))  # just logging
 
     # {path} is the canonical path data: west joins manifest paths
@@ -212,6 +213,7 @@ def test_list_special_chars(west_update_tmpdir):
     resolved_mf = cmd('manifest --resolve')
     resolved_mf = yaml.safe_load(resolved_mf)
     proj_yaml = yaml_get_proj(resolved_mf, proj_name)
+    # The stored path round-trips through --resolve as well.
     assert proj_yaml["path"] == stored_path
 
     # {abspath} and {posixpath} are how the host interprets the
