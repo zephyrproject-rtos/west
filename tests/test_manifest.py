@@ -24,7 +24,6 @@ import pytest
 import yaml
 from conftest import (
     GIT,
-    WINDOWS,
     add_commit,
     add_tag,
     check_proj_consistency,
@@ -2882,9 +2881,6 @@ def test_import_map_filter_propagation_legacy(manifest_repo):
     assert projects[1].name == 'n2'
 
 
-@pytest.mark.xfail(
-    WINDOWS, reason='fails on Windows hosts, see #961', strict=True
-)
 def test_import_map_path_filters_case_sensitive(manifest_repo):
     # Import path filters are matched with POSIX rules, so they are
     # case-sensitive on every operating system.
