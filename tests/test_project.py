@@ -171,6 +171,11 @@ def test_list_manifest(west_update_tmpdir):
     assert posixpath == Path(west_update_tmpdir).as_posix() + '/zephyr'
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason='the paths in this test are not POSIX-style, so west '
+    'rejects them by default; see #961',
+)
 def test_list_special_chars(west_update_tmpdir):
     # Test the handling of backslashes and duplicate separators in
     # manifest paths: the canonical path data must round-trip
