@@ -203,6 +203,142 @@ installed west; pass ``-o pythonpath=`` to test the installed west instead.
 
 .. _poe: https://poethepoet.natn.io/
 
+
+WINE and wenv
+-------------
+
+While Python provides a great OS abstraction layer, there are still a few, dark
+corners of west code that remain OS-specific, most notably around file paths.
+See for instance `west issue 961`_ and the many other issues linked from there.
+
+Switching back and forth between machines during interactive testing is slow
+and inconvenient. It requires either dual-booting or copying/sharing files
+across multiple systems - and a Windows license. Thanks to WINE and wenv, this
+section provides a very quick way to simulate running west's test suite on
+Windows. It has been successfully used in the past to reproduce, debug and fix
+Windows-specific issues on Linux.
+
+.. warning::
+
+   This section is only a *development shortcut*.  A "real"
+   Windows system *must* still be used to validate official releases.
+
+WINE
+~~~~
+
+`WINE`_ is highly popular software that allows running many Windows binaries
+on Linux; including Python.  To install WINE, try the following commands and
+your Linux distribution will likely tell you what packages are missing::
+
+  wine   --help
+  wine64 --help
+  wine32 --help
+
+If this does not print anything beyond a generic "command not found" error
+message, then look for WINE in the documentation of your specific Linux
+distribution.  At least one of these must print WINE's help message before you
+proceed.
+
+Some distributions let you install both wine32 and wine64 at the same time. To
+find which one the ``wine`` command currently points at::
+
+  wine cmd
+  dir c:\
+
+If you see *both* ``Program Files`` *and* ``Program Files (x86)``, then you are
+running 64 bits WINE.
+
+wenv
+~~~~
+
+`WENV`_ has a comprehensive but complex documentation.  The recipe below
+provides all the necessary shortcuts to get you started before even looking at
+the wenv documentation:
+
+.. code-block:: bash
+
+  pipx install wenv
+  export WENV_PYTHONVERSION=3.12.10 # or any other version that works. Required.
+  export WENV_ARCH=win64            # Optional - wenv defaults to WINE 32 bits.
+
+  # This clones a couple gigabytes of WINE files from your Linux distribution
+  # into a new WINE installation created in $HOME/.local/share/wenv/. Then
+  # it downloads and install Python there.
+  wenv init
+
+  # wenv help should now list "python" and "pip"
+  wenv help
+
+  # Among others, Python's interactive prompt shows whether it's 32 or 64 bits.
+  # Type "exit" to leave Python as usual.
+  wenv python
+
+  # Install west test dependencies (and west itself)
+  wenv pip -v install setuptools
+  cd west/   # your git clone of west
+  wenv pip install --group test .
+  # Required to find git.exe, see MingGit below
+  wenv pip install pytest-env
+
+  # Make extra sure we always test the latest _source_, see past issues #883, #1030,...
+  wenv pip uninstall west
+
+``~/.wenv.json`` offers a permanent alternative to the ``WENV_*`` environment variables above.
+To create or overwrite an existing ``~/.wenv.json``, run:
+
+.. code-block:: bash
+
+  echo '{ "pythonversion": "3.12.10", "arch":"win64" }' > ~/.wenv.json
+  # Or, for WINE32:
+  echo '{ "pythonversion": "3.12.10" }' > ~/.wenv.json
+
+Download a ``MinGit-*-.zip`` file from https://github.com/git-for-windows/git/releases/
+and "install" it in wenv's ``C:`` disk::
+
+  unzip -d ~/.local/share/wenv/win64/drive_c/MinGit/  ~/Downloads/MinGit-version-64-bit.zip
+
+Add this somewhere in ``west/pyproject.toml``:
+
+.. code-block:: toml
+
+  # TODO: find a way to do this in "wenv" itself instead of modifying
+  # a file tracked in git.
+  # Useful flag: wenv pytest --pytest-env-verbose ...
+  [tool.pytest_env]
+  PATH = { value = "{PATH};C:\\MinGit\\cmd", transform = true }
+
+At last::
+
+  wenv pytest -h
+  wenv pytest -v -s -k round_trip -n auto
+  ....
+  ============== 9 passed ==============
+
+When not used anymore, delete the current ``$WENV_ARCH`` +
+``$WENV_PYTHONVERSION`` combination and reclaim the couple gigabytes consumed by
+``wenv init`` in ``$HOME/.local/share/wenv/``::
+
+  $ wenv help
+
+    => The following interpreters, scripts and modules are installed and available:
+    - wenv python
+    - wenv pip3.12
+    - wenv pytest
+    - ...
+
+  $ wenv clean
+
+  $ wenv help
+
+   => The following interpreters, scripts and modules are installed and available:
+
+     (None)
+
+.. _WINE: https://www.winehq.org/
+.. _west issue 961: https://github.com/zephyrproject-rtos/west/issues/961
+.. _WENV: https://wenv.readthedocs.io/en/latest/usage.html
+
+
 Building the documentation
 ==========================
 
