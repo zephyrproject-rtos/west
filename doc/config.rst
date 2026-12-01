@@ -156,6 +156,13 @@ commands are documented in the pages for those commands.
        configuration option. The path to the corresponding tool that ``west
        grep`` should use instead of searching for the command. Run ``west help
        grep`` for details.
+   * - ``manifest.allow-non-posix-paths``
+     - Boolean, default ``false``. By default, west rejects manifest paths
+       which would be parsed differently on Windows than on POSIX, such as
+       paths containing backslashes, Windows drive letters, or a leading
+       ``//``; west never modifies manifest path data. If ``true``, such
+       paths are accepted as-is. The same applies to
+       ``file:`` values in :file:`west-commands.yml` files.
    * - ``manifest.file``
      - String, default ``west.yml``. Relative path from the manifest repository
        root directory to the manifest file used by ``west init`` and other
