@@ -128,7 +128,7 @@ env = {PYTHONIOENCODING = "utf-8"}
 ref = "test -n auto"
 
 [tool.poe.tasks.build-docs]
-cmd = "sphinx-build -M html . _build"
+cmd = "sphinx-build -M html . _build -W --keep-going"
 cwd = "./doc"
 
 [tool.poe.tasks.linkcheck-docs]
