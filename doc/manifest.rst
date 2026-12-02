@@ -273,10 +273,10 @@ next.
        Using ``HEAD~0`` [#f1]_ as the ``revision`` will cause west to keep the current
        state of the project.
 
-   * - ``path``
-     - Optional. Relative path specifying where to clone the repository
-       locally, relative to the top directory in the west workspace. If missing,
-       the project's ``name`` is used as a directory name.
+    * - ``path``
+      - Optional. Relative path specifying where to clone the repository
+        locally, relative to the top directory in the west workspace. If missing,
+        the project's ``name`` is used as a directory name.
 
    * - ``clone-depth``
      - Optional. If given, a positive integer which creates a shallow history
@@ -2257,6 +2257,15 @@ current manifest and all its :ref:`imported manifests <west-manifest-import>`:
 
 The main use for this action is to see the "final" manifest contents after
 performing any ``import``\ s.
+
+.. note::
+
+   West resolves path data as-is, never rewriting or normalizing it, and
+   always interprets it as a POSIX-style path, regardless of the operating
+   system. Paths which would be parsed differently on Windows than on POSIX
+   are therefore rejected and should not be used. Use the
+   :ref:`manifest.allow-non-posix-paths <west-config-index>` configuration
+   option if an exception must be made.
 
 To print detailed information about each imported manifest file and how
 projects are handled during manifest resolution, set the maximum verbosity
