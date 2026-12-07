@@ -276,8 +276,6 @@ the wenv documentation:
   wenv pip -v install setuptools
   cd west/   # your git clone of west
   wenv pip install --group test .
-  # Required to find git.exe, see MingGit below
-  wenv pip install pytest-env
 
   # Make extra sure we always test the latest _source_, see past issues #883, #1030,...
   wenv pip uninstall west
@@ -296,26 +294,48 @@ and "install" it in wenv's ``C:`` disk::
 
   unzip -d ~/.local/share/wenv/win64/drive_c/MinGit/  ~/Downloads/MinGit-version-64-bit.zip
 
-Add this somewhere in ``west/pyproject.toml``:
+At last::
+
+  wenv pytest -h
+  WINEPATH='C:\MinGit\cmd' wenv pytest -v -s -k round_trip -n auto
+  ....
+  ============== 9 passed ==============
+
+
+Instead of ``WINEPATH`` in the main environment, you can change the PATH permanently in the
+Windows registry.  (Unfortunately, the more convenient "SETX" command does not seem to work in
+WINE.)  For readability, the following commands start an interactive ``CMD`` shell but ``reg``
+can also be run directly from Python.
+
+.. code-block:: bat
+
+  wenv python
+  import os; os.system("cmd")
+
+  # Check the current user PATH. Apparently undefined by default: everything is in "HKLM\SYSTEM"
+  reg query "HKCU\Environment" /v Path
+
+  # Add MinGit to the user PATH. If it was not empty then you must adjust accordingly.
+  reg  add  "HKCU\Environment" /v Path /t REG_EXPAND_SZ /d "C:\MinGit\cmd"
+
+
+`pytest-env`_ is another, more flexible alternative to ``WINEPATH``. Install it with ``wenv
+pip install pytest-env``. Then it can be configured in various ways; for instance you can add
+this to ``west/pyproject.toml``:
 
 .. code-block:: toml
 
-  # TODO: find a way to do this in "wenv" itself instead of modifying
-  # a file tracked in git.
   # Useful flag: wenv pytest --pytest-env-verbose ...
   [tool.pytest_env]
   PATH = { value = "{PATH};C:\\MinGit\\cmd", transform = true }
 
-At last::
+Cleanup
+~~~~~~~
 
-  wenv pytest -h
-  wenv pytest -v -s -k round_trip -n auto
-  ....
-  ============== 9 passed ==============
-
-When not used anymore, delete the current ``$WENV_ARCH`` +
-``$WENV_PYTHONVERSION`` combination and reclaim the couple gigabytes consumed by
-``wenv init`` in ``$HOME/.local/share/wenv/``::
+When not used anymore, or to recreate a clean setup from scratch, here's how to
+delete the current ``$WENV_ARCH`` + ``$WENV_PYTHONVERSION`` combination. This
+reclaims the couple gigabytes consumed by ``wenv init`` in
+``$HOME/.local/share/wenv/``::
 
   $ wenv help
 
@@ -336,6 +356,7 @@ When not used anymore, delete the current ``$WENV_ARCH`` +
 .. _WINE: https://www.winehq.org/
 .. _west issue 961: https://github.com/zephyrproject-rtos/west/issues/961
 .. _WENV: https://wenv.readthedocs.io/en/latest/usage.html
+.. _pytest-env: https://pypi.org/project/pytest-env/
 
 
 Building the documentation
