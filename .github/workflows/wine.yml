@@ -1,0 +1,88 @@
+---
+# yamllint disable rule:truthy
+name: WINE
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+# Check that docs/contributing.rst#WINE works.
+# This is not officially supported but we still want to find when it breaks.
+
+
+jobs:
+  build:
+    name: pytest
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        # This space is enough to find many quoting issues
+        with:
+          path: "./west clone"
+          persist-credentials: false
+
+      - name: Install pipx
+        run: sudo apt-get -y install pipx
+
+      # https://gitlab.winehq.org/wine/wine/-/wikis/Debian-Ubuntu
+      - name: Install WINE
+        run: |
+          set -x
+          sudo apt-get update
+          sudo apt-get -y install gpg
+          sudo curl -O --output-dir /etc/apt/sources.list.d/   \
+             https://dl.winehq.org/wine-builds/ubuntu/dists/resolute/winehq-resolute.sources
+          cat /etc/apt/sources.list.d/winehq-resolute.sources
+
+          curl -O https://dl.winehq.org/wine-builds/winehq.key
+          sudo gpg --dearmor -o /etc/apt/keyrings/winehq-archive.key winehq.key
+
+          sudo apt-get update
+          sudo apt-get -y install winehq-stable
+          # wenv needs a "wine64" command
+          sudo ln -s /usr/bin/wine /usr/bin/wine64
+
+      - name: Install wenv
+        run: |
+          pipx install wenv
+          pipx list
+          # pipx environment
+          pipx install wenv # round about way to show where wenv is installed
+
+      - name: wenv init
+        run: |
+          set -x
+          # Useful debug log option when needed:  "winedebug": "warn+all"
+          echo '{ "pythonversion": "3.12.10", "arch":"win64" }' > ~/.wenv.json
+          wenv help
+          time wenv cache
+          time wenv init
+          wenv help
+
+      - name: Install west dependencies
+        run: |
+          set -x
+          wenv pip -v install setuptools
+          cd './west clone/'
+          wenv pip install --group test .
+          # See docs/contributing.rst why
+          wenv pip uninstall --yes west
+
+      - name: install MinGit
+        run: |
+          curl --location -o ~/mingit.zip       \
+            https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip
+          # If needed, "strace -f -e file wenv help" is horrible but very
+          # effective way to show where drive_c is located
+          unzip -d /opt/pipx/venvs/wenv/share/wenv/win64/drive_c/MinGit/  ~/mingit.zip
+
+      # Try in parallel first because git on Windows is atrociously slow (and
+      # WINE does not seem to help?) Fall back on sequential in case of failure.
+      - name: wenv pytest
+        run: |
+          cd './west clone/'
+          export WINEPATH='C:\MinGit\cmd'
+          test_cmd=(wenv pytest --exitfirst)
+          "${test_cmd[@]}" -n auto || { "${test_cmd[@]}" --verbose && false; }
