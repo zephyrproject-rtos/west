@@ -171,6 +171,17 @@ def _isolate_git_config(tmp_path_factory):
     global_config.touch()
 
     with update_env({'GIT_CONFIG_GLOBAL': str(global_config), 'GIT_CONFIG_NOSYSTEM': '1'}):
+        # Some tests (notably cache coverage) move git clones around. NFTS cannot do that
+        # while files are in use, see commit 2fb8092, issue #963,
+        # https://stackoverflow.com/questions/2656322/shutil-rmtree-fails-on-windows-with-access-is-denied
+        # and other places.
+        for c in ['maintenance.autoDetach', 'gc.autoDetach']:
+            subprocess.check_call([GIT] + f'config --global f{c} false'.split())
+
+        # While at it, disable gc entirely because all our repos are short-lived and very
+        # unlikely to benefit from any optimization.
+        subprocess.check_call([GIT, 'config', '--global', 'gc.auto', '0'])
+
         yield
 
 
