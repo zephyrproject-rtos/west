@@ -1,7 +1,6 @@
 # Copyright (c) 2020, Nordic Semiconductor ASA
 
 import os
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
@@ -73,6 +72,7 @@ def test_update_name_cache(tmpdir):
     # ├── bar
     # └── foo
 
+    # TODO: py LocalPath is deprecated, switch to tmp_path
     name_cache_dir = tmpdir / 'name_cache'
     create_repo(name_cache_dir / 'foo')
     create_repo(name_cache_dir / 'bar')
@@ -108,8 +108,9 @@ def test_update_name_cache(tmpdir):
 
     # Move the repositories out of the way and test the configuration option.
     # (We can't use shutil.rmtree here because Windows.)
-    shutil.move(os.fspath(foo), os.fspath(tmpdir))
-    shutil.move(os.fspath(bar), os.fspath(tmpdir))
+    foo.rename(tmpdir / foo.basename)
+    bar.rename(tmpdir / bar.basename)
+
     cmd(['config', 'update.name-cache', name_cache_dir])
     cmd('update')
     assert foo.check(dir=1)
@@ -137,6 +138,7 @@ def test_update_path_cache(tmpdir):
     # └── subdir
     #     └── foo
 
+    # TODO: py LocalPath is deprecated, switch to tmp_path
     path_cache_dir = tmpdir / 'path_cache_dir'
     create_repo(path_cache_dir / 'subdir' / 'foo')
     create_repo(path_cache_dir / 'bar')
@@ -172,8 +174,9 @@ def test_update_path_cache(tmpdir):
 
     # Move the repositories out of the way and test the configuration option.
     # (We can't use shutil.rmtree here because Windows.)
-    shutil.move(os.fspath(foo), os.fspath(tmpdir))
-    shutil.move(os.fspath(bar), os.fspath(tmpdir))
+    foo.rename(tmpdir / foo.basename)
+    bar.rename(tmpdir / bar.basename)
+
     cmd(['config', 'update.path-cache', path_cache_dir])
     cmd('update')
     assert foo.check(dir=1)
@@ -252,10 +255,11 @@ def test_update_auto_cache(tmpdir):
 
     # Move the repositories out of the way and test the configuration option.
     # (We can't use shutil.rmtree here because Windows.)
-    shutil.move(os.fspath(foo), os.fspath(foo) + ".moved")
-    shutil.move(os.fspath(bar), os.fspath(bar) + ".moved")
-    shutil.move(os.fspath(auto_cache_dir / "foo"), os.fspath(auto_cache_dir / "foo") + ".moved")
-    shutil.move(os.fspath(auto_cache_dir / "bar"), os.fspath(auto_cache_dir / "bar") + ".moved")
+    foo.rename(os.fspath(foo) + ".moved")
+    bar.rename(os.fspath(bar) + ".moved")
+    (auto_cache_dir / "foo").rename(auto_cache_dir / "foo.moved")
+    (auto_cache_dir / "bar").rename(auto_cache_dir / "bar.moved")
+
     cmd(['config', 'update.auto-cache', os.fspath(auto_cache_dir)])
     cmd(['update'])
     assert foo.check(dir=1)
@@ -363,13 +367,13 @@ def test_update_auto_cache_skipped_remote_update(tmpdir):
     # Since foo and bar revisions are used which are already contained in the auto-cache,
     # west update should work with according messages as there is no need to update remotes.
     foo_moved = Path(tmpdir / 'remotes' / 'foo.moved')
-    shutil.move(foo_remote, foo_moved)
+    os.rename(foo_remote, foo_moved)
     stdout = setup_workspace_and_west_update(
         tmpdir / 'workspace2',
         foo_head=foo_commit2,
         bar_head=bar_commit2,
     )
-    shutil.move(foo_moved, foo_remote)
+    os.rename(foo_moved, foo_remote)
     msgs = [
         f"foo: auto-cache remote update is skipped as it already contains commit {foo_commit2}",
         f"foo: cloning from {auto_cache_dir_foo}",
@@ -521,7 +525,7 @@ def test_update_caches_priorities(tmpdir):
     # ├── bar (cloned from name cache)
     # └── subdir
     #     └── foo (cloned from path cache)
-    shutil.move(os.fspath(name_cache_dir / 'foo'), os.fspath(name_cache_dir / 'foo.moved'))
+    (name_cache_dir / 'foo').rename(name_cache_dir / 'foo.moved')
     workspace2 = tmpdir / 'workspace2'
     foo = workspace2 / 'subdir' / 'foo'
     bar = workspace2 / 'bar'

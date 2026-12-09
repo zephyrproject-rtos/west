@@ -2067,7 +2067,7 @@ def test_init_local_with_manifest_filename(repos_tmpdir):
         cmd('list')
 
     os.chdir(cwd)
-    shutil.move(workspace / '.west', workspace / '.west-syntaxerror')
+    os.rename(workspace / '.west', workspace / '.west-syntaxerror')
 
     # success
     cmd(['init', '--mf', 'project.yml', '-l', zephyr_install_dir])
@@ -2648,7 +2648,7 @@ def test_init_with_manifest_filename(repos_tmpdir):
     # syntax error
     with pytest.raises(yaml.parser.ParserError):
         cmd(['init', '-m', manifest, west_tmpdir])
-    shutil.move(west_tmpdir, repos_tmpdir / 'workspace-syntaxerror')
+    os.rename(west_tmpdir, repos_tmpdir / 'workspace-syntaxerror')
 
     # success
     cmd(['init', '-m', manifest, '--mf', 'project.yml', west_tmpdir])
