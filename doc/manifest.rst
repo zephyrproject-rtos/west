@@ -2258,6 +2258,15 @@ current manifest and all its :ref:`imported manifests <west-manifest-import>`:
 The main use for this action is to see the "final" manifest contents after
 performing any ``import``\ s.
 
+.. note::
+
+   West always interprets path data with POSIX rules, never Windows
+   rules, regardless of the operating system. Paths which would be
+   parsed differently on Windows than on POSIX are therefore rejected
+   and should not be used. Use the
+   :ref:`manifest.allow-non-posix-paths <west-config-index>` configuration
+   option if an exception must be made.
+
 To print detailed information about each imported manifest file and how
 projects are handled during manifest resolution, set the maximum verbosity
 level using ``-v``:
