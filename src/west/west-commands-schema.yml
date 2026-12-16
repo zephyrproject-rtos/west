@@ -1,6 +1,6 @@
-## A pykwalify schema for basic validation of the structure of a west
-## commands YAML file. This allows projects managed by west to provide
-## additional commands.
+## A pykwalify schema for basic validation of the structure of an
+## extension descriptor file. This allows projects managed by west to
+## provide extension commands.
 ##
 ## By convention, this file is named west-commands.yml.
 
@@ -12,27 +12,27 @@
 
 type: map
 mapping:
-  west-commands:
+  west-commands:         # magic number
     type: seq
 
-    sequence:
+    sequence:            # list of code files
       - type: map
         mapping:
-          file:
+          file:          # path to a code file
             required: true
             type: str
-          commands:
+          commands:      # list of descriptors for extension commands in this code file
             required: true
             type: seq
             sequence:
               - type: map
                 mapping:
-                  name:
+                  name:  # what the user must type to invoke this command
                     required: false
                     type: str
-                  class:
+                  class: # optional; value defaults to the "name" value
                     required: false
                     type: str
-                  help:
+                  help:  # appears in `west help`
                     required: false
                     type: str
