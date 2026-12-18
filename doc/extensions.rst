@@ -157,6 +157,11 @@ gives the location of a file implementing west extensions, along with the names
 of those extensions, and optionally the names of the classes which define them
 (if not given, the ``class`` value defaults to the same thing as ``name``).
 
+The ``file:`` value must be a POSIX-style path; paths which would be parsed
+differently on Windows than on POSIX are rejected. Use the
+:ref:`manifest.allow-non-posix-paths <west-config-index>` configuration
+option if an exception must be made.
+
 Some information in this file is redundant with definitions in the Python code.
 This is because west won't import :file:`my_west_extension.py` until the user
 runs ``west my-command-name``, since:

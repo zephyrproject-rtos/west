@@ -56,6 +56,7 @@ from west.app.project import (
 from west.commands import (
     CommandError,
     ExtensionCommandError,
+    NonPosixExtCommandSpecError,
     Verbosity,
     WestCommand,
     extension_commands,
@@ -215,6 +216,7 @@ class WestApp:
         self.mle = None  # saved exception if load_manifest() fails
         self.builtins = {}  # command name -> WestCommand instance
         self.extensions = {}  # extension command name -> spec
+        self.ece = None  # saved exception if load_extension_specs() fails
         self.aliases = {}  # alias -> WestCommand instance
         self.builtin_groups = OrderedDict()  # group name -> WestCommand list
         self.extension_groups = OrderedDict()  # project path -> ext spec list
@@ -419,6 +421,15 @@ class WestApp:
 
         try:
             path_specs = extension_commands(self.config, manifest=self.manifest)
+        except NonPosixExtCommandSpecError as ece:
+            # This might be OK, e.g. if we're running 'west config
+            # manifest.allow-non-posix-paths true' to fix the error,
+            # but there's no way to know until we've parsed the
+            # command line arguments. Save the error and defer
+            # handling it, like load_manifest() does with self.mle.
+            self.ece = ece
+            self.extensions = None
+            return
         except ExtensionCommandError as ece:
             self.handle_extension_command_error(ece)
         extension_names = set()
@@ -707,6 +718,10 @@ class WestApp:
                 and (not self.extensions or early_args.command_name not in self.extensions)
             )
         ):
+            if self.ece:
+                # The command may be an extension command whose specs
+                # were dropped when loading them failed.
+                self.handle_extension_command_error(self.ece)
             self.handle_unknown_command(early_args.command_name)
 
     def handle_unknown_command(self, command_name):
@@ -961,6 +976,12 @@ class Help(WestCommand):
                     'your manifest could not be loaded, '
                     'which may be causing this issue.\n'
                     '  Try running "west update" or fixing the manifest.'
+                )
+            if app.ece:
+                self.wrn(
+                    'your extension commands could not be loaded, '
+                    'which may be causing this issue.\n'
+                    f'  {app.ece.hint}'
                 )
 
 

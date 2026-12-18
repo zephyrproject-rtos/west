@@ -379,6 +379,9 @@ Manifest and sub-objects
    .. versionadded:: 0.13.0
       The *abspath*, *posixpath*, *relative_path*, *yaml_path*, *repo_path*,
       *repo_posixpath*, and *userdata* attributes.
+   .. versionadded:: 1.6.0
+      The *allow_non_posix_paths* argument and property, along with the
+      ``manifest.allow-non-posix-paths`` configuration option.
 
    .. automethod:: from_topdir
    .. versionadded:: 0.13.0
