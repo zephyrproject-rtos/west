@@ -14,6 +14,7 @@ from conftest import (
     create_repo,
     create_workspace,
     remote_get_url,
+    rename_win32_retries,
     rev_list,
     rev_parse,
 )
@@ -109,7 +110,7 @@ def test_update_name_cache(tmpdir):
     # Move the repositories out of the way and test the configuration option.
     # (We can't use shutil.rmtree here because Windows.)
     foo.rename(tmpdir / foo.basename)
-    bar.rename(tmpdir / bar.basename)
+    rename_win32_retries(bar, tmpdir / bar.basename)
 
     cmd(['config', 'update.name-cache', name_cache_dir])
     cmd('update')
@@ -175,7 +176,7 @@ def test_update_path_cache(tmpdir):
     # Move the repositories out of the way and test the configuration option.
     # (We can't use shutil.rmtree here because Windows.)
     foo.rename(tmpdir / foo.basename)
-    bar.rename(tmpdir / bar.basename)
+    rename_win32_retries(bar, tmpdir / bar.basename)
 
     cmd(['config', 'update.path-cache', path_cache_dir])
     cmd('update')
@@ -256,7 +257,7 @@ def test_update_auto_cache(tmpdir):
     # Move the repositories out of the way and test the configuration option.
     # (We can't use shutil.rmtree here because Windows.)
     foo.rename(os.fspath(foo) + ".moved")
-    bar.rename(os.fspath(bar) + ".moved")
+    rename_win32_retries(bar, os.fspath(bar) + ".moved")
     (auto_cache_dir / "foo").rename(auto_cache_dir / "foo.moved")
     (auto_cache_dir / "bar").rename(auto_cache_dir / "bar.moved")
 
