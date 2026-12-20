@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import textwrap
+import time
 import uuid
 from pathlib import Path, PurePath
 
@@ -725,6 +726,107 @@ def check_proj_consistency(actual, expected):
     assert actual.clone_depth == expected.clone_depth
     assert actual.revision == expected.revision
     assert actual.west_commands == expected.west_commands
+
+
+# Renaming on Windows/NFTS is notoriously unreliable: search the internet for "rename
+# ERROR_SHARING_VIOLATION" and "rename ERROR_ACCESS_DENIED". See also commit 2fb80929e8cd, WINE
+# PR #1039 and follow the links there.
+#
+# This function implements a time-limited retry loop that helps make some tests pass in some
+# Windows or WINE conditions.  It performs an exponential back off and re-raises the last
+# exception after at least timeout_s (typically longer).
+#
+# To reproduce this issue and test this retry function, simply call the function
+# win32_not_shared_thread(src) below, just before a rename. This forks a thread that simulates a
+# background scanner opening "src" exclusively.
+#
+# To reproduce with WINE and a Linux filesystem, the _same_ "src" file or directory must be
+# opened and not shared. In other words, keeping something open below "src/" does not stop WINE
+# from renaming the "src" parent.  Looking at reports over the years, NTFS seems more
+# crash-prone in that situation.
+def rename_win32_retries(src, dst, timeout_s=5, base_delay=0.01):
+    if not WINDOWS:  # then do not complicate other, unrelated errors and "fail fast".
+        os.rename(src, dst)
+        return
+
+    assert base_delay > 0
+    deadline = time.monotonic() + timeout_s
+    next_wait = 0  # attempt the first retry immediately
+    attempts = 0
+    while True:
+        attempts += 1
+        try:
+            # We generally prefer pathlib, but Path.rename() relies on
+            # os.rename() anyway and this sort of race condition is painful
+            # enough to debug already. So cut the middleman this one time.
+            os.rename(src, dst)
+
+            # DEBUG: temporarily uncomment the next line to fail on any retry and show the
+            # number of attempts and delay that were needed.
+            assert attempts < 2, f"rename OK after {time.monotonic() - (deadline - timeout_s)}s"
+
+            assert not Path(src).exists()  # better paranoid than sorry
+            return
+
+        except PermissionError as e:
+            if time.monotonic() > deadline:
+                raise
+            # Retry only on WinError 32 (sharing violation) or WinError 5 (transient lock)
+            if getattr(e, "winerror", None) not in (5, 32):
+                raise
+
+            # Retries are still bad: try hard to show them (but pytest will capture and
+            # hide by default)
+            print(e, file=sys.stderr)
+            # Exception messages seems to have the filenames; no need to repeat them.
+            print(f'Failed {attempts} time(s), retrying after {next_wait}s', file=sys.stderr)
+            if next_wait > 0:
+                time.sleep(next_wait)
+                next_wait *= 2
+            else:
+                next_wait = base_delay
+
+
+# Simulates (rename) failures caused by a Windows antivirus or some other background scanner.
+# Triggers retries in test rename_win32_retries() when called just before it.
+def win32_not_shared_thread(path, duration_s=2):
+    if not WINDOWS:
+        return
+
+    import queue
+    import threading
+
+    ret_q = queue.Queue()
+    t = threading.Thread(target=win32_not_shared, args=(path, ret_q, duration_s))
+    t.start()
+    # wait for the file to be open. If this times out, ignore the "queue empty"
+    # error and scroll up for the real error in the forked thread.
+    ret_q.get(timeout=3)
+
+
+def win32_not_shared(path, ret_queue, duration_s):
+    import win32con
+    import win32file
+
+    flags_and_attributes = (
+        # See the official win32 documentation
+        win32file.FILE_FLAG_BACKUP_SEMANTICS
+        if Path(path).is_dir()
+        else win32file.FILE_ATTRIBUTE_NORMAL
+    )
+
+    handle = win32file.CreateFile(
+        str(path),
+        win32file.GENERIC_READ | win32file.GENERIC_WRITE,
+        0,  # win32file.FILE_SHARE_DELETE, # <-- this SHARE allows concurrent renames
+        None,
+        win32con.OPEN_EXISTING,
+        flags_and_attributes,
+        None,
+    )
+    ret_queue.put(handle)
+    time.sleep(duration_s)
+    win32file.CloseHandle(handle)
 
 
 def tree(path: Path, prefix="") -> str:
