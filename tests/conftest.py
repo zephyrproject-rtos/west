@@ -753,6 +753,10 @@ def rename_win32_retries(src, dst, timeout_s=5, base_delay=0.01):
     deadline = time.monotonic() + timeout_s
     next_wait = 0  # attempt the first retry immediately
     attempts = 0
+
+    # Github test HACK: is that enough not to trigger retries?
+    time.sleep(5)
+
     while True:
         attempts += 1
         try:
@@ -763,7 +767,7 @@ def rename_win32_retries(src, dst, timeout_s=5, base_delay=0.01):
 
             # DEBUG: temporarily uncomment the next line to fail on any retry and show the
             # number of attempts and delay that were needed.
-            # assert attempts < 2, f"rename OK after {time.monotonic() - (deadline - timeout_s)}s"
+            assert attempts < 2, f"rename OK after {time.monotonic() - (deadline - timeout_s)}s"
 
             assert not Path(src).exists()  # better paranoid than sorry
             return
