@@ -94,7 +94,8 @@ Committing on a detached ``HEAD``
 
 Do not commit on a detached ``HEAD`` left behind by ``west update``: git warns
 you that those commits are not reachable from any branch and they may be
-garbage-collected later. Create a branch for your work instead; or use an
+garbage-collected later.  See :ref:`west-update-detached-heads` for details
+about this design choice.  Create a branch for your work instead; or use an
 alternative git client purposely designed for "branchless" work, like for
 instance `JJ`_.
 
