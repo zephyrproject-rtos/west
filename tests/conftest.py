@@ -175,7 +175,7 @@ def _isolate_git_config(tmp_path_factory):
 
 
 @pytest.fixture(scope='session', autouse=True)
-def _check_git_capabilities(tmpdir_factory, _isolate_git_config):
+def _check_git_capabilities(tmp_path_factory, _isolate_git_config):
     # Do checks for git behaviors. Right now this is limited to
     # deciding whether or not 'git init --branch' is supported.
     #
@@ -184,11 +184,11 @@ def _check_git_capabilities(tmpdir_factory, _isolate_git_config):
     # tested.
     global GIT_INIT_HAS_BRANCH
 
-    tmpdir = tmpdir_factory.mktemp("west-check-git-caps-tmpdir")
+    tmpdir = tmp_path_factory.mktemp("west-check-git-caps-tmpdir")
 
     try:
         subprocess.run(
-            [GIT, 'init', '--initial-branch', 'foo', os.fspath(tmpdir)],
+            [GIT, 'init', '--initial-branch', 'foo', tmpdir],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             check=True,
@@ -196,6 +196,8 @@ def _check_git_capabilities(tmpdir_factory, _isolate_git_config):
         GIT_INIT_HAS_BRANCH = True
     except subprocess.CalledProcessError:
         pass
+
+    shutil.rmtree(tmpdir)
 
 
 @pytest.fixture(scope='session', autouse=True)
