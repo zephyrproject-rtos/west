@@ -69,6 +69,7 @@ jobs:
           wenv pip install --group test .
           # See docs/contributing.rst why
           wenv pip uninstall --yes west
+          wenv pip install pywin32
 
       - name: install MinGit
         run: |

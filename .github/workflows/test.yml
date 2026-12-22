@@ -68,6 +68,10 @@ jobs:
       - name: Setup project
         run: uv sync --frozen --directory "./check out/"
 
+      - name: pywin32
+        if: ${{ matrix.os == 'windows-latest' }}
+        run: uv --directory "./check out/" pip install pywin32
+
       - name: Display Python version
         run: echo "import sys; print(sys.version); print(sys.platform)" | uv run -
 

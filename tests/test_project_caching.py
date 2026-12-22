@@ -17,6 +17,7 @@ from conftest import (
     rename_win32_retries,
     rev_list,
     rev_parse,
+    win32_not_shared_thread,
 )
 
 from west.app.project import Update
@@ -109,7 +110,8 @@ def test_update_name_cache(tmpdir):
 
     # Move the repositories out of the way and test the configuration option.
     # (We can't use shutil.rmtree here because Windows.)
-    foo.rename(tmpdir / foo.basename)
+    win32_not_shared_thread(foo)
+    rename_win32_retries(foo, tmpdir / foo.basename)
     rename_win32_retries(bar, tmpdir / bar.basename)
 
     cmd(['config', 'update.name-cache', name_cache_dir])
@@ -175,7 +177,8 @@ def test_update_path_cache(tmpdir):
 
     # Move the repositories out of the way and test the configuration option.
     # (We can't use shutil.rmtree here because Windows.)
-    foo.rename(tmpdir / foo.basename)
+    win32_not_shared_thread(foo / '.git')
+    rename_win32_retries(foo, tmpdir / foo.basename)
     rename_win32_retries(bar, tmpdir / bar.basename)
 
     cmd(['config', 'update.path-cache', path_cache_dir])
@@ -256,7 +259,9 @@ def test_update_auto_cache(tmpdir):
 
     # Move the repositories out of the way and test the configuration option.
     # (We can't use shutil.rmtree here because Windows.)
-    foo.rename(os.fspath(foo) + ".moved")
+    win32_not_shared_thread(foo / '.git' / 'config')
+    rename_win32_retries(foo, os.fspath(foo) + ".moved")
+
     rename_win32_retries(bar, os.fspath(bar) + ".moved")
     (auto_cache_dir / "foo").rename(auto_cache_dir / "foo.moved")
     (auto_cache_dir / "bar").rename(auto_cache_dir / "bar.moved")
