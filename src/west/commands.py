@@ -7,6 +7,7 @@
 import argparse
 import importlib.util
 import itertools
+import logging
 import os
 import re
 import shutil
@@ -14,7 +15,7 @@ import subprocess
 import sys
 from abc import ABC, abstractmethod
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import IntEnum
 from pathlib import Path
@@ -41,7 +42,13 @@ west commands subclass.
 
 This package also provides support for extension commands.'''
 
-__all__ = ['CommandContextError', 'CommandError', 'WestCommand']
+__all__ = [
+    'CommandContextError',
+    'CommandError',
+    'WestCommand',
+    'WestLogHandler',
+    'forward_logging_to_west',
+]
 
 _EXT_SCHEMA_PATH = os.path.join(os.path.dirname(__file__), 'west-commands-schema.yml')
 
@@ -585,6 +592,91 @@ class WestCommand(ABC):
         # commands (usually Git) becoming colorized, due to the final
         # attribute reset ANSI escape getting line-buffered
         print(colorama.Style.RESET_ALL, end='', file=file, flush=True)
+
+
+# Transferred from Zephyr scripts/west_commands/build_helpers.py at commit
+# dcb1f4901921fd580993d54d3b4f26e8c7c20a06. Keep in sync with that copy during
+# the transition period until Zephyr drops its duplicate.
+class WestLogHandler(logging.Handler):
+    '''Forwards Python logging records to a WestCommand's logging methods.
+
+    Module-level ``logging`` calls bypass west's verbosity controls and
+    colorized output. Routing them through the command's ``inf``/``wrn``/
+    ``err``/``dbg`` methods keeps formatting consistent and makes records
+    obey ``west -v`` / ``west -vv``.
+    '''
+
+    def __init__(self, command: WestCommand, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._command = command
+        # No formatter is set: WestCommand.err/wrn/die already add
+        # "ERROR: " etc., and west itself doesn't carry a logger-name
+        # prefix on its output. The default formatter passes the raw
+        # message through unchanged ('%(message)s').
+
+    def emit(self, record: logging.LogRecord) -> None:
+        fmt = self.format(record)
+        lvl = record.levelno
+        if lvl > logging.CRITICAL:
+            self._command.die(fmt)
+        elif lvl >= logging.ERROR:
+            self._command.err(fmt)
+        elif lvl >= logging.WARNING:
+            self._command.wrn(fmt)
+        elif lvl >= logging.INFO:
+            self._command.inf(fmt)
+        elif lvl >= logging.DEBUG:
+            self._command.dbg(fmt)
+        else:
+            self._command.dbg(fmt, level=Verbosity.DBG_EXTREME)
+
+
+def forward_logging_to_west(command: WestCommand, logger_names: str | Iterable[str]) -> None:
+    '''Forward records from the given Python loggers to ``command``'s
+    logging methods, so module-level debug output is visible under
+    ``west -v`` / ``west -vv``.
+
+    ``logger_names`` may be a single logger name or an iterable of names.
+
+    This simply adds a custom handler to each logger. If you forget to
+    forward to any West command, then Python's ``logging.lastResort``
+    should still print warnings and higher to stderr while discarding
+    lower priorities, see the
+    https://docs.python.org/3/library/logging.html HOWTO for details.
+
+    While not tested, you could in theory forward to different West
+    commands at the same time. Forwarding multiple times to the *same*
+    West command will print an error and be ignored.
+    '''
+    if isinstance(logger_names, str):
+        logger_names = [logger_names]
+    for name in logger_names:
+        logger = logging.getLogger(name)
+        _fwd_logger(logger, command)
+
+
+def _fwd_logger(logger: logging.Logger, west_cmd: WestCommand) -> None:
+    # Note logger.handlers are only the _directly_ attached handlers,
+    # ignoring propagation up.
+    for handler in logger.handlers:
+        match handler:
+            case WestLogHandler():
+                prev_cmd = handler._command
+                hdlr_print = f"WestLogHandler({prev_cmd.name})"
+                if prev_cmd == west_cmd:
+                    west_cmd.err(f"logger('{logger.name}') was already forwarded to {hdlr_print}!")
+                    return
+            case _:
+                hdlr_print = f"{handler}"
+
+        west_cmd.dbg(f"logger('{logger.name}') already had handler: {hdlr_print}")
+
+    # Drop DEBUG records at the logger unless the user asked for them,
+    # so they don't reach attached handlers (ours or anyone else's).
+    logger.setLevel(1 if west_cmd.verbosity >= Verbosity.DBG else logging.INFO)
+
+    logger.addHandler(WestLogHandler(west_cmd))
+    logger.debug(f"forwarded to WestLogHandler({west_cmd.name}). propagate={logger.propagate}")
 
 
 #

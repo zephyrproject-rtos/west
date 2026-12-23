@@ -1,8 +1,10 @@
 # Copyright (c) 2021, Nordic Semiconductor ASA
 
+import logging
+
 import pytest
 
-from west.commands import Verbosity, WestCommand
+from west.commands import Verbosity, WestCommand, WestLogHandler, forward_logging_to_west
 
 gv = WestCommand._parse_git_version
 
@@ -140,3 +142,109 @@ def test_die(capsys, test_case):
     stderr = captured.err
     assert stderr == exp_err
     assert stdout == exp_out
+
+
+EXPECTED_LOG_TRACE = f'TRACE: {TEST_STR}\n'
+
+TEST_CASES_FWD_LOG = [
+    # py_level, min_verbosity, exp_out, exp_err
+    (1, Verbosity.DBG_EXTREME, EXPECTED_LOG_TRACE, ''),
+    (logging.DEBUG, Verbosity.DBG, EXPECTED_LOG_DEBUG, ''),
+    (logging.INFO, Verbosity.INF, EXPECTED_LOG_DEFAULT, ''),
+    (logging.WARNING, Verbosity.WRN, '', EXPECTED_LOG_WARNING),
+    (logging.ERROR, Verbosity.ERR, '', EXPECTED_LOG_ERROR),
+    (logging.CRITICAL, Verbosity.ERR, '', EXPECTED_LOG_ERROR),
+]
+
+
+@pytest.mark.parametrize('py_level,min_verbosity,exp_out,exp_err', TEST_CASES_FWD_LOG)
+def test_forward_logging_matrix(capsys, py_level, min_verbosity, exp_out, exp_err):
+    logger_name = 'test_west_forward_logging_matrix'
+    logger = logging.getLogger(logger_name)
+    logger.propagate = False
+
+    for verbosity in Verbosity:
+        logger.handlers.clear()
+        local_cmd = WestCommandImpl(name='x', help='y', description='z', verbosity=verbosity)
+        try:
+            forward_logging_to_west(local_cmd, logger_name)
+            # Discard the debug message emitted by _fwd_logger itself.
+            capsys.readouterr()
+            logger.log(py_level, TEST_STR)
+            captured = capsys.readouterr()
+            if verbosity >= min_verbosity:
+                assert captured.out == exp_out
+                assert captured.err == exp_err
+            else:
+                assert captured.out == ''
+                assert captured.err == ''
+        finally:
+            logger.handlers.clear()
+
+
+@pytest.mark.parametrize('test_case', TEST_CASES_DIE)
+def test_forward_logging_above_critical_dies(capsys, test_case):
+    max_log_level, exp_out, exp_err, exp_exit, exp_exc = test_case
+    logger_name = 'test_west_forward_logging_die'
+    logger = logging.getLogger(logger_name)
+    logger.handlers.clear()
+    logger.propagate = False
+    local_cmd = WestCommandImpl(name='x', help='y', description='z', verbosity=max_log_level)
+
+    try:
+        forward_logging_to_west(local_cmd, [logger_name])
+        capsys.readouterr()
+        if exp_exit:
+            with pytest.raises(SystemExit) as exit_info:
+                logger.log(logging.CRITICAL + 1, TEST_STR)
+            assert exit_info.value.code == exp_exit.code
+        if exp_exc:
+            with pytest.raises(RuntimeError) as exc_info:
+                logger.log(logging.CRITICAL + 1, TEST_STR)
+            assert str(exc_info.value) == str(exp_exc)
+        captured = capsys.readouterr()
+        assert captured.out == exp_out
+        assert captured.err == exp_err
+    finally:
+        logger.handlers.clear()
+
+
+def test_forward_logging_existing_handlers(capsys):
+    logger_name = 'test_west_forward_logging_existing'
+    logger = logging.getLogger(logger_name)
+    logger.handlers.clear()
+    logger.propagate = False
+
+    first_cmd = WestCommandImpl(name='first', help='h', description='d', verbosity=Verbosity.DBG)
+    second_cmd = WestCommandImpl(name='second', help='h', description='d', verbosity=Verbosity.DBG)
+
+    try:
+        # Non-WestLogHandler already attached: logged at DBG, new handler still added.
+        null_handler = logging.NullHandler()
+        logger.addHandler(null_handler)
+        forward_logging_to_west(first_cmd, logger_name)
+        captured = capsys.readouterr()
+        assert f"DEBUG: logger('{logger_name}') already had handler:" in captured.out
+        assert f'DEBUG: forwarded to WestLogHandler(first). propagate={logger.propagate}' in (
+            captured.out
+        )
+        assert captured.err == ''
+
+        # Forwarding again to the same command prints an error and is ignored.
+        forward_logging_to_west(first_cmd, logger_name)
+        captured = capsys.readouterr()
+        assert f"logger('{logger_name}') was already forwarded to WestLogHandler(first)!" in (
+            captured.err
+        )
+        assert sum(isinstance(h, WestLogHandler) for h in logger.handlers) == 1
+
+        # Forwarding to a different command logs the existing WestLogHandler at DBG and attaches.
+        forward_logging_to_west(second_cmd, [logger_name])
+        captured = capsys.readouterr()
+        assert (
+            f"DEBUG: logger('{logger_name}') already had handler: WestLogHandler(first)"
+            in captured.out
+        )
+        assert sum(isinstance(h, WestLogHandler) for h in logger.handlers) == 2
+    finally:
+        logger.handlers.clear()
