@@ -120,7 +120,7 @@ mapping:
           clone-depth:
             required: false
             type: int
-          # Path to a west-commands.yml inside the project.
+          # Path to extension descriptor file (e.g.: west-commands.yml) inside the project.
           west-commands:
             required: false
             type: str

@@ -284,7 +284,8 @@ next.
        can only be used if the ``revision`` is a branch or tag.
 
    * - ``west-commands``
-     - Optional. If given, a relative path to a YAML file within the project
+     - Optional. If given, a relative path to an `extension descriptor file`.
+       This is another YAML file within the project
        which describes additional west commands provided by that project. This
        file is named :file:`west-commands.yml` by convention. See
        :ref:`west-extensions` for details.
@@ -392,7 +393,7 @@ This ensures that the zephyr repository is cloned into path ``zephyr``, though
 as explained above that would have happened anyway if cloning from the default
 manifest URL, ``https://github.com/zephyrproject-rtos/zephyr``. Since the
 zephyr repository does contain extension commands, its ``self`` entry declares
-the location of the corresponding :file:`west-commands.yml` relative to the
+the location of the corresponding extension descriptor file relative to the
 repository root.
 
 The available ``self`` keys and their usage are in the following table.
