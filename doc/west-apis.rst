@@ -210,6 +210,43 @@ WestCommand
    .. automethod:: small_banner
    .. versionadded:: 1.0.0
 
+Logging from helper modules
+===========================
+
+Helper modules that do not hold a :py:class:`WestCommand` reference should use
+Python's standard ``logging`` module instead of the deprecated ``west.log``
+global. In your command's ``do_run()`` method, call
+:py:func:`forward_logging_to_west` (or attach :py:class:`WestLogHandler`
+directly) to route those records through the command's output methods and
+respect ``west -v`` / ``west -q`` verbosity:
+
+.. code-block:: py
+
+   # In a helper module (my_helpers.py):
+   import logging
+
+   _logger = logging.getLogger(__name__)
+
+   def do_helper_work():
+       _logger.debug('detail shown under west -v')
+       _logger.info('status message')
+       _logger.warning('something looks off')
+
+   # In your WestCommand subclass:
+   from west.commands import WestCommand, forward_logging_to_west
+
+   class MyCommand(WestCommand):
+       def do_run(self, args, unknown):
+           forward_logging_to_west(self, 'my_helpers')
+           do_helper_work()
+
+.. autofunction:: west.commands.forward_logging_to_west
+
+.. autoclass:: west.commands.WestLogHandler
+
+   .. automethod:: __init__
+   .. automethod:: emit
+
 .. _west-apis-commands-output:
 
 Verbosity
