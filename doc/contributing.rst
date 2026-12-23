@@ -129,6 +129,40 @@ To install the wheel::
 You can ``pip uninstall west`` to remove this wheel before re-installing the
 version from PyPI, etc.
 
+Building the documentation
+==========================
+
+The documentation you are reading lives in the :file:`doc` directory of the
+west repository and is built with Sphinx. Install the documentation
+dependencies and build it:
+
+.. tabs::
+
+   .. group-tab:: uv
+
+      The documentation dependencies are in the ``docs`` dependency group,
+      which ``uv`` does not install by default; select it on each command.
+
+      .. code-block:: shell
+
+         uv run --group docs poe build-docs
+
+   .. group-tab:: pip
+
+      .. code-block:: shell
+
+         pip install -e . --group dev --group docs
+         poe build-docs
+
+The HTML output is in :file:`doc/_build/html`. While editing, ``poe
+serve-docs`` serves the documentation on http://127.0.0.1:8000 and rebuilds it
+whenever a source file changes, and ``poe linkcheck-docs`` checks the external
+links. Both need the ``docs`` dependency group as well.
+
+The theme files under :file:`doc/_static` and :file:`doc/_templates` are
+copied from the Zephyr repository; :file:`doc/README.rst` records where they
+come from and how to synchronize them.
+
 .. _west-contributing-tests:
 
 Running the tests
@@ -358,40 +392,6 @@ reclaims the couple gigabytes consumed by ``wenv init`` in
 .. _WENV: https://wenv.readthedocs.io/en/latest/usage.html
 .. _pytest-env: https://pypi.org/project/pytest-env/
 
-
-Building the documentation
-==========================
-
-The documentation you are reading lives in the :file:`doc` directory of the
-west repository and is built with Sphinx. Install the documentation
-dependencies and build it:
-
-.. tabs::
-
-   .. group-tab:: uv
-
-      The documentation dependencies are in the ``docs`` dependency group,
-      which ``uv`` does not install by default; select it on each command.
-
-      .. code-block:: shell
-
-         uv run --group docs poe build-docs
-
-   .. group-tab:: pip
-
-      .. code-block:: shell
-
-         pip install -e . --group dev --group docs
-         poe build-docs
-
-The HTML output is in :file:`doc/_build/html`. While editing, ``poe
-serve-docs`` serves the documentation on http://127.0.0.1:8000 and rebuilds it
-whenever a source file changes, and ``poe linkcheck-docs`` checks the external
-links. Both need the ``docs`` dependency group as well.
-
-The theme files under :file:`doc/_static` and :file:`doc/_templates` are
-copied from the Zephyr repository; :file:`doc/README.rst` records where they
-come from and how to synchronize them.
 
 .. _uv: https://docs.astral.sh/uv/
 .. _The Zephyr Project: https://www.zephyrproject.org/

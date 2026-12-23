@@ -17,7 +17,7 @@ repository>`, while the ``west update`` command initially clones, and later upda
 Example workspace
 *****************
 
-If you've followed the :ref:`getting_started`, your local
+If you've followed the Zephyr :ref:`getting_started`, your local
 :term:`west workspace`, which in this case is the folder named
 :file:`zephyrproject` as well as all its subfolders, looks like this:
 
